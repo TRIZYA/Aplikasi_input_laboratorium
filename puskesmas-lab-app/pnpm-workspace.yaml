@@ -3,10 +3,5 @@ packages:
 allowBuilds:
   '@prisma/client': false
   '@prisma/engines': true
-  bcrypt: set this to true or false
-  esbuild: set this to true or false
+  bcrypt: false
   prisma: true
-  workerd: set this to true or false
-onlyBuiltDependencies:
-  - esbuild
-  - workerd

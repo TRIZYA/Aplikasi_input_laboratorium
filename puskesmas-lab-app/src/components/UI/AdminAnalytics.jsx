@@ -1,17 +1,13 @@
+import EmptyState from './EmptyState'
+import ErrorState from './ErrorState'
+import Skeleton from './Skeleton'
+
 const STATUS_LABELS = {
   menunggu: 'Menunggu',
-  proses: 'Dalam proses',
+  proses: 'Diproses',
   menunggu_validasi: 'Menunggu validasi',
   revisi: 'Perlu revisi',
   selesai: 'Selesai',
-}
-
-const STATUS_COLORS = {
-  menunggu: '#66809a',
-  proses: '#1e5be7',
-  menunggu_validasi: '#b76e00',
-  revisi: '#c8372d',
-  selesai: '#1a8a5a',
 }
 
 const formatDate = (value) => {
@@ -48,9 +44,12 @@ function DailyTrend({ data, loading }) {
         <span className="analytics-range">14 hari terakhir</span>
       </header>
       {loading ? (
-        <div className="analytics-chart-state">Memuat data...</div>
+        <Skeleton variant="chart" rows={6} />
       ) : !hasActivity ? (
-        <div className="analytics-chart-state">Belum ada pemeriksaan dalam 14 hari terakhir.</div>
+        <EmptyState
+          title="Belum ada pemeriksaan"
+          description="Tidak ada pemeriksaan dalam 14 hari terakhir."
+        />
       ) : (
         <div className="analytics-chart-scroll">
           <svg
@@ -88,6 +87,7 @@ function DailyTrend({ data, loading }) {
 
 function BreakdownPanel({ title, subtitle, items, loading, kind }) {
   const maxValue = Math.max(1, ...items.map((item) => Number(item.total) || 0))
+  const total = items.reduce((sum, item) => sum + (Number(item.total) || 0), 0)
   const isEmpty = items.length === 0 || items.every((item) => Number(item.total) === 0)
 
   return (
@@ -99,15 +99,50 @@ function BreakdownPanel({ title, subtitle, items, loading, kind }) {
         </div>
       </header>
       {loading ? (
-        <div className="analytics-breakdown-state">Memuat data...</div>
+        <Skeleton variant="rows" rows={3} />
       ) : isEmpty ? (
-        <div className="analytics-breakdown-state">Belum ada data untuk ditampilkan.</div>
+        <EmptyState title="Belum ada data" description="Data akan tampil setelah tersedia." />
+      ) : kind === 'status' ? (
+        <div className="analytics-status-breakdown">
+          <div
+            className="analytics-segmented-bar"
+            role="img"
+            aria-label={`Distribusi status pemeriksaan, ${total} pemeriksaan`}
+          >
+            {items.map((item) => {
+              const value = Number(item.total) || 0
+              if (!value) return null
+              const status = String(item.status || 'lainnya').replaceAll('_', '-')
+
+              return (
+                <span
+                  key={item.status}
+                  className={`analytics-segment analytics-segment--${status}`}
+                  style={{ flexBasis: `${(value / total) * 100}%` }}
+                />
+              )
+            })}
+          </div>
+          <ul className="analytics-status-legend">
+            {items.map((item) => {
+              const status = String(item.status || 'lainnya').replaceAll('_', '-')
+              const label = STATUS_LABELS[item.status] || item.status
+
+              return (
+                <li key={item.status}>
+                  <span className={`analytics-status-swatch analytics-segment--${status}`} aria-hidden="true" />
+                  <span>{label}</span>
+                  <strong>{Number(item.total) || 0}</strong>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       ) : (
         <ul className={`analytics-bars ${kind}`}>
           {items.map((item) => {
             const value = Number(item.total) || 0
             const label = kind === 'status' ? (STATUS_LABELS[item.status] || item.status) : item.label
-            const color = kind === 'status' ? STATUS_COLORS[item.status] || STATUS_COLORS.menunggu : '#1e5be7'
 
             return (
               <li key={item.status || item.label} className="analytics-bar-row">
@@ -116,7 +151,7 @@ function BreakdownPanel({ title, subtitle, items, loading, kind }) {
                   <strong>{value}</strong>
                 </div>
                 <div className="analytics-bar-track" aria-hidden="true">
-                  <span style={{ width: `${(value / maxValue) * 100}%`, backgroundColor: color }} />
+                  <span style={{ width: `${(value / maxValue) * 100}%` }} />
                 </div>
               </li>
             )
@@ -127,10 +162,17 @@ function BreakdownPanel({ title, subtitle, items, loading, kind }) {
   )
 }
 
-function AdminAnalytics({ data, loading, error }) {
+function AdminAnalytics({ data, loading, error, onRetry }) {
+  if (error) {
+    return (
+      <div className="admin-analytics">
+          <ErrorState message={error} onRetry={onRetry} />
+      </div>
+    )
+  }
+
   return (
     <div className="admin-analytics">
-      {error && <p className="analytics-error" role="alert">{error}</p>}
       <DailyTrend data={data?.daily || []} loading={loading} />
       <div className="analytics-breakdown-grid">
         <BreakdownPanel

@@ -1,0 +1,48 @@
+:root {
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --surface-muted: #F4F4F5;
+  --border: #E4E4E7;
+  --border-strong: #A1A1AA;
+  --text: #111111;
+  --text-muted: #6B6B73;
+  --text-subtle: #A1A1AA;
+  --primary: #111111;
+  --on-primary: #FFFFFF;
+  --danger: #DC2626;
+  --danger-soft: #FEF2F2;
+  --focus: #111111;
+  --chart-1: #111111;
+  --chart-2: #52525B;
+  --chart-3: #A1A1AA;
+  --chart-4: #E4E4E7;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --overlay: rgba(0, 0, 0, 0.4);
+  --modal-width: 480px;
+  --modal-width-wide: 640px;
+  --toast-max-width: 360px;
+  --avatar-sm: 32px;
+  --avatar-md: 40px;
+  --avatar-lg: 96px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --topbar-h: 64px;
+  --bottomnav-h: 72px;
+  --container-max: 1200px;
+}

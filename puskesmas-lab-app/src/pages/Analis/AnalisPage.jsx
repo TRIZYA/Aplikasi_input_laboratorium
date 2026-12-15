@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FiActivity, FiCheck, FiCheckCircle, FiClipboard, FiPlus, FiSave, FiUsers, FiX } from 'react-icons/fi'
+import { FiPlus, FiSave, FiSearch, FiSend, FiCornerUpLeft, FiX } from 'react-icons/fi'
 import AppShell from '../../components/Layout/AppShell'
+import PatientBanner from '../../components/Lab/PatientBanner'
+import PatientPicker from '../../components/Lab/PatientPicker'
+import ResultTable from '../../components/Lab/ResultTable'
+import StatusStepper from '../../components/Lab/StatusStepper'
 import AdminAnalytics from '../../components/UI/AdminAnalytics'
-import SummaryMetric from '../../components/UI/SummaryMetric'
+import EmptyState from '../../components/UI/EmptyState'
+import { MetricCard } from '../../components/UI/SummaryMetric'
+import Skeleton from '../../components/UI/Skeleton'
+import StatusBadge from '../../components/UI/StatusBadge'
 import { useDashboardAnalytics } from '../../hooks/useDashboardAnalytics'
 import { usePageAlerts } from '../../hooks/usePageAlerts'
 import { buildApiUrl } from '../../utils/api'
@@ -22,14 +29,6 @@ const emptyOrderForm = {
   pasien_id: '',
   kategori_id: '',
   is_cito: false,
-}
-
-const statusLabel = {
-  menunggu: 'Menunggu',
-  proses: 'Proses',
-  menunggu_validasi: 'Menunggu Validasi',
-  revisi: 'Revisi',
-  selesai: 'Selesai',
 }
 
 const formatAge = (tanggalLahir) => {
@@ -58,7 +57,12 @@ function AnalisPage() {
   const token = auth?.token
   const currentUserId = auth?.user?.id
   const isDemoUser = auth?.user?.role === 'demo'
-  const { data: dashboardAnalytics, loading: analyticsLoading, error: analyticsError } = useDashboardAnalytics(isDashboard)
+  const {
+    data: dashboardAnalytics,
+    loading: analyticsLoading,
+    error: analyticsError,
+    retry: retryAnalytics,
+  } = useDashboardAnalytics(isDashboard)
 
   const [patients, setPatients] = useState([])
   const [categories, setCategories] = useState([])
@@ -74,6 +78,7 @@ function AnalisPage() {
   const [patientModalOpen, setPatientModalOpen] = useState(false)
   const [patientForm, setPatientForm] = useState(emptyPatientForm)
   const [orderForm, setOrderForm] = useState(emptyOrderForm)
+  const [patientQuery, setPatientQuery] = useState('')
 
   const fetchAuthJson = async (url, options = {}) => {
     const headers = {
@@ -286,39 +291,17 @@ function AnalisPage() {
   }
 
   const selectedResultOrder = resultOrders.find((item) => String(item.id) === String(selectedResultOrderId)) || orders.find((item) => String(item.id) === String(selectedResultOrderId)) || null
-
-  const getParameterRange = (parameter, gender = selectedResultOrder?.jenis_kelamin || 'L') => {
-    const min = gender === 'L' ? parameter.min_pria : parameter.min_wanita
-    const max = gender === 'L' ? parameter.max_pria : parameter.max_wanita
-
-    if (min != null || max != null) {
-      return `${min ?? '-'} – ${max ?? '-'}`
-    }
-
-    return parameter.nilai_rujukan || 'Nilai referensi tidak tersedia'
-  }
-
-  const getResultIndicator = (parameter, value) => {
-    const rawValue = value?.nilai_hasil
-    if (!rawValue || rawValue.trim() === '') {
-      return 'empty'
-    }
-
-    const numericValue = Number(rawValue)
-    if (Number.isNaN(numericValue)) {
-      return 'empty'
-    }
-
-    const gender = selectedResultOrder?.jenis_kelamin || 'L'
-    const min = gender === 'L' ? parameter.min_pria : parameter.min_wanita
-    const max = gender === 'L' ? parameter.max_pria : parameter.max_wanita
-
-    if (min == null || max == null) {
-      return 'normal'
-    }
-
-    return numericValue >= min && numericValue <= max ? 'normal' : 'abnormal'
-  }
+  const filteredPatients = patientQuery.trim()
+    ? patients.filter((patient) => {
+        const query = patientQuery.trim().toLowerCase()
+        return String(patient.nama_pasien || '').toLowerCase().includes(query)
+          || String(patient.nik || '').includes(query)
+      })
+    : patients
+  const missingParameterCount = resultParameters.filter((parameter) => {
+    const nilai = resultValues[String(parameter.id)]?.nilai_hasil
+    return String(nilai ?? '').trim() === ''
+  }).length
 
   const handleResultFieldChange = (parameterId, field, value) => {
     setResultValues((current) => ({
@@ -399,13 +382,30 @@ function AnalisPage() {
           <div className="dashboard-summary-heading">
             <h3>Ringkasan Analis</h3>
           </div>
-          <div className="summary-grid">
-            <SummaryMetric icon={FiUsers} label="Pasien Terdaftar" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.total_pasien ?? 0} tone="analis" />
-            <SummaryMetric icon={FiClipboard} label="Order Aktif" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.order_aktif ?? 0} tone="analis" />
-            <SummaryMetric icon={FiCheckCircle} label="Hasil Tersimpan" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.hasil_tersimpan ?? 0} tone="analis" />
-            <SummaryMetric icon={FiActivity} label="Abnormal · 30 hari" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.hasil_abnormal_30_hari ?? 0} tone="analis" />
-          </div>
-          <AdminAnalytics data={dashboardAnalytics} loading={analyticsLoading} error={analyticsError} />
+          {analyticsLoading ? (
+            <div className="summary-grid">
+              {Array.from({ length: 4 }, (_, index) => (
+                <article className="summary-card" key={index}>
+                  <Skeleton variant="metric" />
+                </article>
+              ))}
+            </div>
+          ) : !analyticsError && dashboardAnalytics?.summary ? (
+            <div className="summary-grid">
+              <MetricCard label="Pasien Terdaftar" value={dashboardAnalytics.summary.total_pasien} tone="analis" />
+              <MetricCard label="Order Aktif" value={dashboardAnalytics.summary.order_aktif} tone="analis" />
+              <MetricCard label="Hasil Tersimpan" value={dashboardAnalytics.summary.hasil_tersimpan} tone="analis" />
+              <MetricCard label="Abnormal · 30 hari" value={dashboardAnalytics.summary.hasil_abnormal_30_hari} tone="analis" />
+            </div>
+          ) : !analyticsError ? (
+            <EmptyState title="Belum ada ringkasan" description="Data ringkasan belum tersedia." />
+          ) : null}
+          <AdminAnalytics
+            data={dashboardAnalytics}
+            loading={analyticsLoading}
+            error={analyticsError}
+            onRetry={retryAnalytics}
+          />
         </div>
       ) : (
         <div className="panel-stack">
@@ -413,6 +413,15 @@ function AnalisPage() {
             <section className="panel">
               <div className="panel-header">
                 <h3>Manajemen Pasien</h3>
+                <label className="search-field">
+                  <FiSearch aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={patientQuery}
+                    onChange={(event) => setPatientQuery(event.target.value)}
+                    placeholder="Cari nama atau NIK"
+                  />
+                </label>
                 {!isDemoUser && (
                   <button type="button" className="action-button primary" onClick={() => setPatientModalOpen(true)}>
                     <span className="action-button__icon"><FiPlus /></span>
@@ -439,8 +448,8 @@ function AnalisPage() {
                       <tr>
                         <td colSpan="4">Memuat data pasien...</td>
                       </tr>
-                    ) : patients.length > 0 ? (
-                      patients.map((row) => (
+                    ) : filteredPatients.length > 0 ? (
+                      filteredPatients.map((row) => (
                         <tr key={row.id}>
                           <td>{row.nama_pasien}</td>
                           <td>{row.nik}</td>
@@ -469,15 +478,18 @@ function AnalisPage() {
               {successMessage && <div className="success-box">{successMessage}</div>}
 
               <form onSubmit={handleOrderSubmit} className="form-grid">
-                <label className="field">
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
                   <span>Pasien</span>
-                  <select name="pasien_id" value={orderForm.pasien_id} onChange={handleOrderFormChange}>
-                    <option value="">Pilih pasien</option>
-                    {patients.map((item) => (
-                      <option key={item.id} value={item.id}>{item.nama_pasien}</option>
-                    ))}
-                  </select>
-                </label>
+                  <PatientPicker
+                    patients={patients}
+                    query={patientQuery}
+                    onQueryChange={setPatientQuery}
+                    selectedId={orderForm.pasien_id}
+                    onSelect={(patient) => setOrderForm((current) => ({ ...current, pasien_id: String(patient.id) }))}
+                    onAddNew={() => setPatientModalOpen(true)}
+                    disabled={isDemoUser}
+                  />
+                </div>
 
                 <label className="field">
                   <span>Kategori Tes</span>
@@ -522,9 +534,9 @@ function AnalisPage() {
                       orders.map((row) => (
                         <tr key={row.id}>
                           <td>{row.nama_pasien || 'Pasien'}</td>
-                          <td>{statusLabel[row.status] || row.status}</td>
+                          <td><StatusBadge status={row.status} /></td>
                           <td>
-                            {row.is_cito ? <span className="status-pill danger">CITO</span> : <span className="status-pill neutral">Biasa</span>}
+                            <StatusBadge status={row.is_cito ? 'cito' : 'reguler'} />
                           </td>
                         </tr>
                       ))
@@ -547,12 +559,8 @@ function AnalisPage() {
                   <h3>Input Hasil Lab</h3>
                 </div>
                 <div className="lab-header-status">
-                  <span className={`status-pill ${selectedResultOrder?.is_cito ? 'danger' : 'neutral'}`}>
-                    {selectedResultOrder?.is_cito ? 'CITO' : 'Reguler'}
-                  </span>
-                  <span className="status-pill neutral">
-                    {statusLabel[selectedResultOrder?.status] || 'Menunggu'}
-                  </span>
+                  <StatusBadge status={selectedResultOrder?.is_cito ? 'cito' : 'reguler'} />
+                  <StatusBadge status={selectedResultOrder?.status || 'menunggu'} />
                 </div>
               </div>
 
@@ -574,89 +582,56 @@ function AnalisPage() {
               </div>
 
               {selectedResultOrder && (
-                <div className="lab-identity">
-                  <div className="meta-item">
-                    <span>Pasien</span>
-                    <strong>{selectedResultOrder.nama_pasien}</strong>
-                  </div>
-                  <div className="meta-item">
-                    <span>NIK</span>
-                    <strong>{selectedResultOrder.nik || '-'}</strong>
-                  </div>
-                  <div className="meta-item">
-                    <span>Kategori</span>
-                    <strong>{selectedResultOrder.nama_kategori || 'Tes'}</strong>
-                  </div>
-                  <div className="meta-item">
-                    <span>Prioritas</span>
-                    <strong>{selectedResultOrder.is_cito ? 'CITO' : 'Reguler'}</strong>
-                  </div>
-                </div>
+                <>
+                  <PatientBanner
+                    patient={selectedResultOrder}
+                    orderId={selectedResultOrder.id}
+                    category={selectedResultOrder.nama_kategori}
+                    isCito={selectedResultOrder.is_cito}
+                    status={selectedResultOrder.status}
+                  />
+                  <StatusStepper
+                    status={selectedResultOrder.status}
+                    meta={[{ text: 'Analis' }, { text: 'Analis' }, { text: 'Menunggu dokter' }, { text: selectedResultOrder.catatan_dokter ? 'Catatan tersedia' : '' }, { text: '' }]}
+                  />
+                  {selectedResultOrder.status === 'revisi' && selectedResultOrder.catatan_dokter && (
+                    <div className="lab-revision-note">
+                      <strong><FiCornerUpLeft aria-hidden="true" /> Permintaan revisi dokter</strong>
+                      <span>{selectedResultOrder.catatan_dokter}</span>
+                    </div>
+                  )}
+                </>
               )}
 
               {selectedResultOrderId && resultParameters.length > 0 ? (
                 <form onSubmit={handleResultSubmit}>
-                  <div className="table-scroll">
-                    <table className="data-table compact-table lab-result-table">
-                      <thead>
-                        <tr>
-                          <th>Parameter</th>
-                          <th>Nilai</th>
-                          <th>Referensi</th>
-                          <th>Catatan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {resultParameters.map((parameter) => {
-                          const value = resultValues[String(parameter.id)] || {}
-                          const indicator = getResultIndicator(parameter, value)
-
-                          return (
-                            <tr key={parameter.id}>
-                              <td>
-                                <div className="param-name">
-                                  <strong>{parameter.nama_parameter}</strong>
-                                  <span className="param-range">{parameter.satuan || 'Satuan tidak tersedia'}</span>
-                                </div>
-                              </td>
-                              <td>
-                                <div className="result-input-wrap">
-                                  <input
-                                    className="inline-input"
-                                    value={value.nilai_hasil || ''}
-                                    onChange={(event) => handleResultFieldChange(parameter.id, 'nilai_hasil', event.target.value)}
-                                    placeholder="Masukkan nilai"
-                                  />
-                                  <span className={`result-tag ${indicator}`}>
-                                    {indicator === 'normal' ? 'Normal' : indicator === 'abnormal' ? 'Abnormal' : 'Belum diisi'}
-                                  </span>
-                                </div>
-                              </td>
-                              <td>
-                                <span className="param-range">{getParameterRange(parameter)}</span>
-                              </td>
-                              <td>
-                                <input
-                                  className="inline-input"
-                                  value={value.catatan || ''}
-                                  onChange={(event) => handleResultFieldChange(parameter.id, 'catatan', event.target.value)}
-                                  placeholder="Opsional"
-                                />
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                  <ResultTable
+                    parameters={resultParameters}
+                    values={resultValues}
+                    gender={selectedResultOrder.jenis_kelamin}
+                    onValueChange={(parameterId, value) => handleResultFieldChange(parameterId, 'nilai_hasil', value)}
+                    onNoteChange={(parameterId, value) => handleResultFieldChange(parameterId, 'catatan', value)}
+                  />
 
                   {!isDemoUser && (
                     <div className="action-row" style={{ marginTop: '1rem' }}>
-                      <button type="submit" className="action-button primary" disabled={savingResult}>
-                        <span className="action-button__icon"><FiCheck /></span>
-                        <span>{savingResult ? 'Menyimpan...' : 'Simpan Hasil'}</span>
+                      <button type="button" className="action-button secondary" onClick={() => setSuccessMessage('Perubahan hasil tersimpan sementara pada formulir.')}>
+                        <span className="action-button__icon"><FiSave /></span>
+                        <span>Simpan</span>
+                      </button>
+                      <button
+                        type="submit"
+                        className="action-button primary"
+                        disabled={savingResult || missingParameterCount > 0}
+                        title={missingParameterCount > 0 ? `${missingParameterCount} parameter belum diisi` : 'Kirim ke validasi dokter'}
+                      >
+                        <span className="action-button__icon"><FiSend /></span>
+                        <span>{savingResult ? 'Mengirim...' : 'Kirim ke Validasi'}</span>
                       </button>
                     </div>
+                  )}
+                  {missingParameterCount > 0 && (
+                    <p className="lab-missing-count">{missingParameterCount} parameter belum diisi</p>
                   )}
                 </form>
               ) : (

@@ -1,6 +1,9 @@
 import { useState } from 'react'
-import { FiLogIn } from 'react-icons/fi'
+import { FiEye, FiEyeOff, FiLogIn } from 'react-icons/fi'
+import logoMark from '../../assets/logo-mark.svg'
 import { useNavigate } from 'react-router-dom'
+import Button from '../../components/UI/Button'
+import Input from '../../components/UI/Input'
 import { buildApiUrl } from '../../utils/api'
 import { STORAGE_KEY, getRoleLandingPath } from '../../utils/auth'
 
@@ -9,6 +12,7 @@ function LoginPage() {
   const [form, setForm] = useState({ username: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -61,47 +65,49 @@ function LoginPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-header">
-          <span className="eyebrow">Sistem Laboratorium</span>
-          <h1>Puskesmas Lab</h1>
-          <p>Masuk untuk mengakses dashboard sesuai role Anda.</p>
+          <img className="login-logo" src={logoMark} alt="Lab Puskesmas" />
+          <h1>Masuk</h1>
+          <p>Sistem Laboratorium Puskesmas</p>
         </div>
 
         <form onSubmit={handleSubmit} className="login-form">
-          <label>
-            Username
-            <input
-              type="text"
-              name="username"
-              value={form.username}
-              onChange={handleChange}
-              placeholder="Masukkan username"
-            />
-          </label>
+          <Input
+            label="Username"
+            type="text"
+            name="username"
+            value={form.username}
+            onChange={handleChange}
+            placeholder="Masukkan username"
+          />
 
-          <label>
-            Password
-            <input
-              type="password"
+          <div className="login-password-field">
+            <Input
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
               name="password"
               value={form.password}
               onChange={handleChange}
               placeholder="Masukkan password"
             />
-          </label>
+            <button
+              type="button"
+              className="login-password-toggle"
+              aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+              onClick={() => setShowPassword((current) => !current)}
+            >
+              {showPassword ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
+            </button>
+          </div>
 
-          {error && <div className="error-box">{error}</div>}
+          {error && <div className="error-box" role="alert">{error}</div>}
 
-          <button type="submit" disabled={loading}>
-            <span className="action-button__icon"><FiLogIn /></span>
+          <Button type="submit" variant="primary" icon={<FiLogIn />} loading={loading}>
             {loading ? 'Memproses...' : 'Masuk'}
-          </button>
+          </Button>
         </form>
 
         <div className="login-footer">
-          <p>Demo akun:</p>
-          <ul>
-            <li>demo1 / demo123</li>
-          </ul>
+          <p>Akun demo: demo1 / demo123</p>
         </div>
       </div>
     </div>

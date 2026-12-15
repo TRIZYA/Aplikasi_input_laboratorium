@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FiCheckCircle, FiClock, FiCornerUpLeft, FiEye, FiFileText } from 'react-icons/fi'
+import { FiCheckCircle, FiCornerUpLeft, FiEye, FiSearch } from 'react-icons/fi'
 import AppShell from '../../components/Layout/AppShell'
+import PatientBanner from '../../components/Lab/PatientBanner'
+import ResultTable from '../../components/Lab/ResultTable'
+import StatusStepper from '../../components/Lab/StatusStepper'
 import AdminAnalytics from '../../components/UI/AdminAnalytics'
-import SummaryMetric from '../../components/UI/SummaryMetric'
+import EmptyState from '../../components/UI/EmptyState'
+import { MetricCard } from '../../components/UI/SummaryMetric'
+import Skeleton from '../../components/UI/Skeleton'
+import StatusBadge from '../../components/UI/StatusBadge'
+import Textarea from '../../components/UI/Textarea'
 import { useDashboardAnalytics } from '../../hooks/useDashboardAnalytics'
 import { usePageAlerts } from '../../hooks/usePageAlerts'
 import { buildApiUrl } from '../../utils/api'
 import { getStoredAuth } from '../../utils/auth'
-
-const statusLabel = {
-  menunggu: 'Menunggu',
-  proses: 'Proses',
-  menunggu_validasi: 'Menunggu Validasi',
-  revisi: 'Revisi',
-  selesai: 'Selesai',
-}
 
 const formatAge = (tanggalLahir) => {
   if (!tanggalLahir) return '-'
@@ -42,7 +41,12 @@ function DokterPage() {
   const token = auth?.token
   const currentUserId = auth?.user?.id
   const isDemoUser = auth?.user?.role === 'demo'
-  const { data: dashboardAnalytics, loading: analyticsLoading, error: analyticsError } = useDashboardAnalytics(isDashboard)
+  const {
+    data: dashboardAnalytics,
+    loading: analyticsLoading,
+    error: analyticsError,
+    retry: retryAnalytics,
+  } = useDashboardAnalytics(isDashboard)
 
   const [pemeriksaanRows, setPemeriksaanRows] = useState([])
   const [selectedId, setSelectedId] = useState(null)
@@ -52,6 +56,7 @@ function DokterPage() {
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [catatanDokter, setCatatanDokter] = useState('')
+  const [historyQuery, setHistoryQuery] = useState('')
 
   const fetchAuthJson = async (url, options = {}) => {
     const headers = {
@@ -126,6 +131,11 @@ function DokterPage() {
   }, [loadSelectedDetail, selectedId])
 
   const handleValidasi = async (status) => {
+    if (status === 'revisi' && !catatanDokter.trim()) {
+      setError('Catatan wajib diisi saat meminta revisi.')
+      return
+    }
+
     if (!selectedId || !currentUserId) {
       setError('Sesi dokter belum aktif.')
       return
@@ -155,13 +165,33 @@ function DokterPage() {
 
   const pageTitle = isDashboard ? 'Dashboard Dokter' : isValidasi ? 'Antrean Validasi' : 'Riwayat Pasien'
 
-  const pendingRows = pemeriksaanRows.filter((row) => row.status === 'menunggu_validasi' || row.status === 'revisi')
+  const pendingRows = pemeriksaanRows
+    .filter((row) => row.status === 'menunggu_validasi' || row.status === 'revisi')
+    .sort((a, b) => Number(Boolean(b.is_cito)) - Number(Boolean(a.is_cito)))
   const selectedPatient = selectedDetail ? {
     nama_pasien: selectedDetail.nama_pasien,
     nik: selectedDetail.nik,
     tanggal_lahir: selectedDetail.tanggal_lahir,
     jenis_kelamin: selectedDetail.jenis_kelamin,
   } : null
+  const reviewParameters = selectedDetail?.detail_hasil?.map((item) => ({
+    id: item.parameter_id || item.id,
+    nama_parameter: item.nama_parameter,
+    satuan: item.satuan,
+    nilai_rujukan: item.nilai_rujukan,
+    min_pria: item.min_pria,
+    max_pria: item.max_pria,
+    min_wanita: item.min_wanita,
+    max_wanita: item.max_wanita,
+  })) || []
+  const reviewValues = Object.fromEntries((selectedDetail?.detail_hasil || []).map((item) => [
+    String(item.parameter_id || item.id),
+    { nilai_hasil: item.nilai_hasil, catatan: item.catatan },
+  ]))
+  const historyRows = historyQuery.trim()
+    ? pemeriksaanRows.filter((row) => String(row.nama_pasien || '').toLowerCase().includes(historyQuery.trim().toLowerCase())
+      || String(row.nik || '').includes(historyQuery.trim()))
+    : pemeriksaanRows
 
   return (
     <AppShell
@@ -181,13 +211,30 @@ function DokterPage() {
           <div className="dashboard-summary-heading">
             <h3>Ringkasan Dokter</h3>
           </div>
-          <div className="summary-grid">
-            <SummaryMetric icon={FiCheckCircle} label="Antrean Validasi" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.menunggu_validasi ?? 0} tone="dokter" />
-            <SummaryMetric icon={FiCornerUpLeft} label="Perlu Revisi" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.perlu_revisi ?? 0} tone="dokter" />
-            <SummaryMetric icon={FiClock} label="Selesai · 30 hari" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.selesai_30_hari ?? 0} tone="dokter" />
-            <SummaryMetric icon={FiFileText} label="Total Pemeriksaan" value={analyticsLoading ? '—' : dashboardAnalytics?.summary?.total_pemeriksaan ?? 0} tone="dokter" />
-          </div>
-          <AdminAnalytics data={dashboardAnalytics} loading={analyticsLoading} error={analyticsError} />
+          {analyticsLoading ? (
+            <div className="summary-grid">
+              {Array.from({ length: 4 }, (_, index) => (
+                <article className="summary-card" key={index}>
+                  <Skeleton variant="metric" />
+                </article>
+              ))}
+            </div>
+          ) : !analyticsError && dashboardAnalytics?.summary ? (
+            <div className="summary-grid">
+              <MetricCard label="Antrean Validasi" value={dashboardAnalytics.summary.menunggu_validasi} tone="dokter" />
+              <MetricCard label="Perlu Revisi" value={dashboardAnalytics.summary.perlu_revisi} tone="dokter" />
+              <MetricCard label="Selesai · 30 hari" value={dashboardAnalytics.summary.selesai_30_hari} tone="dokter" />
+              <MetricCard label="Total Pemeriksaan" value={dashboardAnalytics.summary.total_pemeriksaan} tone="dokter" />
+            </div>
+          ) : !analyticsError ? (
+            <EmptyState title="Belum ada ringkasan" description="Data ringkasan belum tersedia." />
+          ) : null}
+          <AdminAnalytics
+            data={dashboardAnalytics}
+            loading={analyticsLoading}
+            error={analyticsError}
+            onRetry={retryAnalytics}
+          />
         </div>
       ) : (
         <div className="panel-stack">
@@ -219,8 +266,8 @@ function DokterPage() {
                         pendingRows.map((row) => (
                           <tr key={row.id}>
                             <td>{row.nama_pasien}</td>
-                            <td>{statusLabel[row.status] || row.status}</td>
-                            <td>{row.is_cito ? <span className="status-pill danger">CITO</span> : <span className="status-pill neutral">Reguler</span>}</td>
+                            <td><StatusBadge status={row.status} /></td>
+                            <td><StatusBadge status={row.is_cito ? 'cito' : 'reguler'} /></td>
                             <td>
                               <button type="button" className="mini-button success" onClick={() => setSelectedId(row.id)}>
                                 <span className="action-button__icon"><FiEye /></span><span>Review</span>
@@ -245,63 +292,37 @@ function DokterPage() {
                   <div className="error-box">Pilih pemeriksaan untuk meninjau hasil.</div>
                 ) : (
                   <div className="review-card">
-                    <div className="patient-summary">
-                      <div>
-                        <p className="label">Pasien</p>
-                        <strong>{selectedPatient?.nama_pasien}</strong>
-                      </div>
-                      <div>
-                        <p className="label">NIK</p>
-                        <strong>{selectedPatient?.nik}</strong>
-                      </div>
-                      <div>
-                        <p className="label">Umur</p>
-                        <strong>{formatAge(selectedPatient?.tanggal_lahir)}</strong>
-                      </div>
-                    </div>
+                    <PatientBanner
+                      patient={selectedPatient}
+                      orderId={selectedDetail.id}
+                      category={selectedDetail.nama_kategori}
+                      isCito={selectedDetail.is_cito}
+                      status={selectedDetail.status}
+                    />
+                    <StatusStepper
+                      status={selectedDetail.status}
+                      meta={[{ text: 'Analis' }, { text: 'Analis' }, { text: 'Dokter' }, { text: selectedDetail.status === 'revisi' ? 'Perlu revisi' : 'Validasi' }, { text: '' }]}
+                    />
 
-                    <div className="table-scroll">
-                      <table className="data-table compact-table">
-                        <thead>
-                          <tr>
-                            <th>Parameter</th>
-                            <th>Nilai</th>
-                            <th>Referensi</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {selectedDetail.detail_hasil?.length ? (
-                            selectedDetail.detail_hasil.map((item) => (
-                              <tr key={item.id}>
-                                <td>{item.nama_parameter}</td>
-                                <td>{item.nilai_hasil}</td>
-                                <td>{item.nilai_rujukan || '-'}</td>
-                                <td>
-                                  {item.is_abnormal ? (
-                                    <span className="status-pill danger">Abnormal</span>
-                                  ) : (
-                                    <span className="status-pill success">Normal</span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            <tr><td colSpan="4">Belum ada hasil untuk pemeriksaan ini.</td></tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <label className="field textarea-field">
-                      <span>Catatan Klinis</span>
-                      <textarea
-                        rows="4"
-                        value={catatanDokter}
-                        onChange={(event) => setCatatanDokter(event.target.value)}
-                        placeholder="Masukkan catatan klinis atau alasan revisi..."
+                    {reviewParameters.length > 0 ? (
+                      <ResultTable
+                        parameters={reviewParameters}
+                        values={reviewValues}
+                        gender={selectedDetail.jenis_kelamin}
+                        readOnly
                       />
-                    </label>
+                    ) : (
+                      <div className="error-box">Belum ada hasil untuk pemeriksaan ini.</div>
+                    )}
+
+                    <Textarea
+                      fieldClassName="field textarea-field"
+                      label="Catatan Klinis"
+                      rows="4"
+                      value={catatanDokter}
+                      onChange={(event) => setCatatanDokter(event.target.value)}
+                      placeholder="Masukkan catatan klinis atau alasan revisi..."
+                    />
 
                     {!isDemoUser && (
                       <div className="action-row">
@@ -325,30 +346,40 @@ function DokterPage() {
             <section className="panel">
               <div className="panel-header">
                 <h3>Riwayat Pasien</h3>
-                <input className="search-input" type="text" placeholder="Cari pasien..." />
+                <label className="search-field">
+                  <FiSearch aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={historyQuery}
+                    onChange={(event) => setHistoryQuery(event.target.value)}
+                    placeholder="Cari pasien atau NIK"
+                  />
+                </label>
               </div>
               <div className="table-scroll">
                 <table className="data-table compact-table">
                   <thead>
                     <tr>
                       <th>Pasien</th>
+                      <th>Tanggal · Tren</th>
                       <th>Status</th>
                       <th>Prioritas</th>
                       <th>Catatan</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {pemeriksaanRows.length > 0 ? (
-                      pemeriksaanRows.map((row) => (
+                    {historyRows.length > 0 ? (
+                      historyRows.map((row) => (
                         <tr key={row.id}>
                           <td>{row.nama_pasien}</td>
-                          <td>{statusLabel[row.status] || row.status}</td>
-                          <td>{row.is_cito ? <span className="status-pill danger">CITO</span> : <span className="status-pill neutral">Reguler</span>}</td>
+                          <td>{row.waktu_daftar ? new Date(row.waktu_daftar).toLocaleDateString('id-ID') : '-'}</td>
+                          <td><StatusBadge status={row.status} /></td>
+                          <td><StatusBadge status={row.is_cito ? 'cito' : 'reguler'} /></td>
                           <td>{row.catatan_dokter || '-'}</td>
                         </tr>
                       ))
                     ) : (
-                      <tr><td colSpan="4">Belum ada riwayat pemeriksaan.</td></tr>
+                      <tr><td colSpan="5">Belum ada riwayat pemeriksaan.</td></tr>
                     )}
                   </tbody>
                 </table>

@@ -1,37 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  FiActivity,
-  FiBell,
-  FiCheckCircle,
-  FiChevronLeft,
-  FiClipboard,
-  FiClock,
-  FiGrid,
-  FiHome,
-  FiLogOut,
-  FiMenu,
-  FiUser,
-  FiUsers,
-  FiX,
-} from 'react-icons/fi'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { FiBell, FiLogOut, FiX } from 'react-icons/fi'
+import { useLocation, useNavigate } from 'react-router-dom'
+import Button from '../UI/Button'
+import Toast from '../UI/Toast'
 import { STORAGE_KEY, getStoredAuth } from '../../utils/auth'
 import { buildApiUrl } from '../../utils/api'
+import BottomNav from './BottomNav'
+import PageContainer from './PageContainer'
+import PageHeader from './PageHeader'
 import ProfilePhotoCropper from './ProfilePhotoCropper'
-
-const navIcons = {
-  '/admin': FiHome,
-  '/admin/users': FiUsers,
-  '/admin/kategori': FiGrid,
-  '/admin/parameter': FiActivity,
-  '/analis': FiHome,
-  '/analis/pasien': FiUsers,
-  '/analis/order': FiClipboard,
-  '/analis/hasil': FiActivity,
-  '/dokter': FiHome,
-  '/dokter/validasi': FiCheckCircle,
-  '/dokter/riwayat': FiClock,
-}
+import TopNav from './TopNav'
 
 const requestJson = async (path, options = {}) => {
   const auth = getStoredAuth()
@@ -55,21 +33,10 @@ const requestJson = async (path, options = {}) => {
   return data
 }
 
-function ProfileAvatar({ photo, name }) {
-  const initials = String(name || '').trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-
-  return (
-    <span className="profile-avatar">
-      {photo ? <img src={photo} alt="" /> : initials || <FiUser aria-hidden="true" />}
-    </span>
-  )
-}
-
-function AppShell({ role, title, children }) {
+function AppShell({ role, title, description, actions, children }) {
   const navigate = useNavigate()
   const location = useLocation()
   const auth = getStoredAuth()
-  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [profile, setProfile] = useState(() => auth?.user || {})
   const [profileOpen, setProfileOpen] = useState(false)
   const [profileDraft, setProfileDraft] = useState({ username: '', nama_lengkap: '', foto_profil: null })
@@ -80,6 +47,8 @@ function AppShell({ role, title, children }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notificationLoading, setNotificationLoading] = useState(false)
   const [notificationError, setNotificationError] = useState('')
+  const dismissProfileError = useCallback(() => setProfileError(''), [])
+  const dismissNotificationError = useCallback(() => setNotificationError(''), [])
 
   const handleLogout = () => {
     localStorage.removeItem('puskesmas_lab_auth')
@@ -120,6 +89,11 @@ function AppShell({ role, title, children }) {
   const currentUser = auth?.user || { username: 'User', role }
   const displayRole = currentUser.role || role
   const navItems = menuItems[displayRole] || menuItems[role] || []
+  const desktopNavItems = displayRole === 'demo' ? menuItems.demo : navItems
+  const routeRole = location.pathname.split('/')[1]
+  const mobileNavItems = displayRole === 'demo' && menuItems[routeRole]
+    ? menuItems[routeRole]
+    : navItems
   const dashboardPaths = ['/admin', '/analis', '/dokter']
   const isActiveLink = (path) => location.pathname === path || (
     !dashboardPaths.includes(path) && location.pathname.startsWith(`${path}/`)
@@ -127,10 +101,92 @@ function AppShell({ role, title, children }) {
   const displayName = profile.nama_lengkap || currentUser.nama_lengkap || currentUser.username || 'Pengguna'
   const displayUsername = profile.username || currentUser.username || 'user'
   const displayPhoto = profile.foto_profil || null
-
   const loadNotifications = useCallback(async () => {
     return requestJson('/api/notifications')
   }, [])
+
+  async function handleMarkAllRead() {
+    try {
+      await requestJson('/api/notifications/read-all', { method: 'PATCH' })
+      const readAt = new Date().toISOString()
+      setNotifications((current) => current.map((item) => ({ ...item, read_at: item.read_at || readAt })))
+      setUnreadCount(0)
+      setNotificationError('')
+    } catch (error) {
+      setNotificationError(error.message)
+    }
+  }
+
+  const notificationControl = (
+    <div className="notification-control">
+      <button
+        type="button"
+        className="topbar-icon-button"
+        aria-label={unreadCount ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
+        aria-expanded={notificationsOpen}
+        onClick={() => {
+          const opening = !notificationsOpen
+          setNotificationsOpen(opening)
+          if (opening) {
+            setNotificationError('')
+            setNotificationLoading(true)
+            loadNotifications()
+              .then((result) => {
+                setNotifications(result.data || [])
+                setUnreadCount(Number(result.unread_count) || 0)
+                setNotificationError('')
+              })
+              .catch((error) => setNotificationError(error.message))
+              .finally(() => setNotificationLoading(false))
+          }
+        }}
+      >
+        <FiBell aria-hidden="true" />
+        {unreadCount > 0 && <span className="notification-count">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+      </button>
+      {notificationsOpen && (
+        <section className="notification-popover" aria-label="Notifikasi">
+          <div className="notification-popover-header">
+            <h3>Notifikasi</h3>
+            <button
+              type="button"
+              className="notification-read-all"
+              disabled={unreadCount === 0}
+              onClick={handleMarkAllRead}
+            >
+              Tandai dibaca
+            </button>
+          </div>
+          {notificationLoading ? (
+            <p className="notification-message" role="status">Memuat notifikasi...</p>
+          ) : notificationError ? (
+            <p className="notification-message notification-error" role="alert">{notificationError}</p>
+          ) : notifications.length === 0 ? (
+            <p className="notification-message">Belum ada notifikasi.</p>
+          ) : (
+            <ul className="notification-list">
+              {notifications.map((notification) => (
+                <li key={notification.id}>
+                  <button
+                    type="button"
+                    className={`notification-item ${notification.read_at ? '' : 'unread'}`}
+                    onClick={() => handleNotificationClick(notification)}
+                  >
+                    {!notification.read_at && <span className="notification-unread-dot" aria-label="Belum dibaca" />}
+                    <span className="notification-item-title">{notification.title}</span>
+                    <span className="notification-item-message">{notification.message}</span>
+                    <time dateTime={notification.created_at}>
+                      {new Date(notification.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
+                    </time>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  )
 
   useEffect(() => {
     if (!auth?.token) return undefined
@@ -211,173 +267,25 @@ function AppShell({ role, title, children }) {
     if (notification.href) navigate(notification.href)
   }
 
-  const handleMarkAllRead = async () => {
-    try {
-      await requestJson('/api/notifications/read-all', { method: 'PATCH' })
-      const readAt = new Date().toISOString()
-      setNotifications((current) => current.map((item) => ({ ...item, read_at: item.read_at || readAt })))
-      setUnreadCount(0)
-      setNotificationError('')
-    } catch (error) {
-      setNotificationError(error.message)
-    }
-  }
-
   return (
-    <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
-      <button
-        type="button"
-        className={`sidebar-trigger ${sidebarOpen ? 'hidden' : ''}`}
-        onClick={() => setSidebarOpen(true)}
-        aria-label="Buka sidebar"
-        aria-expanded={sidebarOpen}
-      >
-        <FiMenu />
-      </button>
-
-      <aside className={`sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
-        <div className="sidebar-header">
-          <div className="brand">
-            <img className="brand-mark" src="/ico.png" alt="" />
-            <div>
-              <strong>Puskesmas Lab</strong>
-              <small>{currentUser.username}</small>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="sidebar-toggle"
-            onClick={() => setSidebarOpen((open) => !open)}
-            aria-label={sidebarOpen ? 'Ciutkan sidebar' : 'Perluas sidebar'}
-            aria-expanded={sidebarOpen}
-            title={sidebarOpen ? 'Ciutkan sidebar' : 'Perluas sidebar'}
-          >
-            <FiChevronLeft />
-          </button>
-        </div>
-
-        <nav className="nav">
-          {navItems.map((item) => {
-            const Icon = navIcons[item.path] || FiGrid
-
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`nav-link ${isActiveLink(item.path) ? 'active' : ''}`}
-                title={item.label}
-                aria-label={item.label}
-              >
-                <span className="nav-link__icon"><Icon aria-hidden="true" /></span>
-                <span className="nav-link__label">{item.label}</span>
-              </Link>
-            )
-          })}
-        </nav>
-
-        <div className="sidebar-footer">
-          <button
-            type="button"
-            className="sidebar-logout-btn"
-            onClick={handleLogout}
-            aria-label="Keluar"
-            title="Keluar"
-          >
-            <span className="logout-btn__icon"><FiLogOut /></span>
-            <span className="sidebar-logout-label">Keluar</span>
-          </button>
-        </div>
-      </aside>
-
+    <div className="app-shell">
+      <TopNav
+        displayName={displayName}
+        displayPhoto={displayPhoto}
+        displayUsername={displayUsername}
+        isActiveLink={isActiveLink}
+        items={desktopNavItems}
+        notificationControl={notificationControl}
+        onOpenProfile={handleOpenProfile}
+        roleLabel={displayRole}
+      />
       <main className="content-area">
-        <header className="topbar">
-          <span className="topbar-role">
-            <span className="topbar-role__dot" aria-hidden="true" />
-            {displayRole.toUpperCase()}
-          </span>
-          <div className="topbar-actions">
-            <div className="notification-control">
-              <button
-                type="button"
-                className="topbar-icon-button"
-                aria-label={unreadCount ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
-                aria-expanded={notificationsOpen}
-                onClick={() => {
-                  const opening = !notificationsOpen
-                  setNotificationsOpen(opening)
-                  if (opening) {
-                    setNotificationError('')
-                    setNotificationLoading(true)
-                    loadNotifications()
-                      .then((result) => {
-                        setNotifications(result.data || [])
-                        setUnreadCount(Number(result.unread_count) || 0)
-                        setNotificationError('')
-                      })
-                      .catch((error) => setNotificationError(error.message))
-                      .finally(() => setNotificationLoading(false))
-                  }
-                }}
-              >
-                <FiBell aria-hidden="true" />
-                {unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
-              </button>
-              {notificationsOpen && (
-                <section className="notification-popover" aria-label="Notifikasi">
-                  <div className="notification-popover-header">
-                    <h3>Notifikasi</h3>
-                    <button
-                      type="button"
-                      className="notification-read-all"
-                      disabled={unreadCount === 0}
-                      onClick={handleMarkAllRead}
-                    >
-                      Tandai dibaca
-                    </button>
-                  </div>
-                  {notificationError && <p className="notification-message notification-error" role="alert">{notificationError}</p>}
-                  {notificationError ? null : notificationLoading ? (
-                    <p className="notification-message">Memuat notifikasi...</p>
-                  ) : notifications.length === 0 ? (
-                    <p className="notification-message">Belum ada notifikasi.</p>
-                  ) : (
-                    <ul className="notification-list">
-                      {notifications.map((notification) => (
-                        <li key={notification.id}>
-                          <button
-                            type="button"
-                            className={`notification-item ${notification.read_at ? '' : 'unread'}`}
-                            onClick={() => handleNotificationClick(notification)}
-                          >
-                            <span className="notification-item-title">{notification.title}</span>
-                            <span className="notification-item-message">{notification.message}</span>
-                            <time dateTime={notification.created_at}>
-                              {new Date(notification.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
-                            </time>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )}
-            </div>
-            <button type="button" className="profile-trigger" onClick={handleOpenProfile}>
-              <ProfileAvatar photo={displayPhoto} name={displayName} />
-              <span className="profile-identity">
-                <strong>{displayName}</strong>
-                <small>{displayUsername}</small>
-              </span>
-            </button>
-          </div>
-        </header>
-
-        <div className="page-heading">
-          <h2>{title}</h2>
-        </div>
-
-        {children}
+        <PageContainer>
+          <PageHeader title={title} description={description} actions={actions} />
+          {children}
+        </PageContainer>
       </main>
+      <BottomNav items={mobileNavItems} isActiveLink={isActiveLink} />
 
       {profileOpen && (
         <div className="modal-overlay" onMouseDown={(event) => {
@@ -395,9 +303,10 @@ function AppShell({ role, title, children }) {
                 value={profileDraft.foto_profil}
                 onChange={(foto_profil) => setProfileDraft((current) => ({ ...current, foto_profil }))}
               />
-              <label className="profile-field">
+              <label className="profile-field" htmlFor="profile-name">
                 Nama
                 <input
+                  id="profile-name"
                   type="text"
                   maxLength={100}
                   value={profileDraft.nama_lengkap}
@@ -405,9 +314,10 @@ function AppShell({ role, title, children }) {
                   required
                 />
               </label>
-              <label className="profile-field">
+              <label className="profile-field" htmlFor="profile-username">
                 Username
                 <input
+                  id="profile-username"
                   type="text"
                   maxLength={50}
                   value={profileDraft.username}
@@ -415,7 +325,6 @@ function AppShell({ role, title, children }) {
                   required
                 />
               </label>
-              {profileError && <div className="modal-error" role="alert">{profileError}</div>}
               <div className="modal-actions">
                 <button type="button" className="mini-button" onClick={() => setProfileOpen(false)}>Batal</button>
                 <button type="submit" className="action-button" disabled={profileSaving || displayRole === 'demo'}>
@@ -423,9 +332,17 @@ function AppShell({ role, title, children }) {
                 </button>
               </div>
             </form>
+            <div className="profile-modal__logout">
+              <Button variant="ghost" icon={<FiLogOut />} onClick={handleLogout}>Keluar</Button>
+            </div>
           </section>
         </div>
       )}
+
+      <div className="ui-toast-stack">
+        <Toast type="error" message={notificationError} onClose={dismissNotificationError} />
+        <Toast type="error" message={profileError} onClose={dismissProfileError} />
+      </div>
     </div>
   )
 }

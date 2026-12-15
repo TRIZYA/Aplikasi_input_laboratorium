@@ -7,6 +7,7 @@ export function useDashboardAnalytics(enabled) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState('')
+  const [requestVersion, setRequestVersion] = useState(0)
 
   useEffect(() => {
     if (!enabled || !token) return undefined
@@ -34,7 +35,13 @@ export function useDashboardAnalytics(enabled) {
       })
 
     return () => { active = false }
-  }, [enabled, token])
+  }, [enabled, requestVersion, token])
 
-  return { data, loading, error }
+  const retry = () => {
+    setError('')
+    setLoading(true)
+    setRequestVersion((version) => version + 1)
+  }
+
+  return { data, loading, error, retry }
 }

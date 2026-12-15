@@ -1,0 +1,5 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Lab Puskesmas">
+  <rect width="32" height="32" rx="8" fill="#111111"/>
+  <path d="M16 7c3.2 4 6 7 6 10.5a6 6 0 0 1-12 0C10 14 12.8 11 16 7Z" stroke="#FFFFFF" stroke-width="1.75" stroke-linejoin="round"/>
+  <path d="M12.5 18h7" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"/>
+</svg>

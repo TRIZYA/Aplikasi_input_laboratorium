@@ -1087,7 +1087,8 @@ app.get('/api/pemeriksaan/:id', authMiddleware, async (req, res) => {
     }
 
     const hasilQuery = await pool.query(
-      `SELECT dh.*, pt.nama_parameter, pt.satuan, pt.nilai_rujukan
+      `SELECT dh.*, pt.nama_parameter, pt.satuan, pt.nilai_rujukan,
+              pt.min_pria, pt.max_pria, pt.min_wanita, pt.max_wanita
        FROM detail_hasil dh
        LEFT JOIN parameter_tes pt ON pt.id = dh.parameter_id
        WHERE dh.pemeriksaan_id = $1

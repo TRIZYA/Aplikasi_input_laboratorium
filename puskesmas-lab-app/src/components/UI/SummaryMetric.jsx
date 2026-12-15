@@ -1,11 +1,15 @@
-function SummaryMetric({ icon: Icon, label, value, tone }) {
+import Card from './Card'
+
+function SummaryMetric({ icon, label, value, tone }) {
+  void icon
+
   return (
-    <article className={`summary-card ${tone}`}>
-      <span className="summary-card-icon" aria-hidden="true"><Icon /></span>
+    <Card as="article" className={`summary-card ${tone}`}>
       <span className="summary-card-label">{label}</span>
       <strong>{value}</strong>
-    </article>
+    </Card>
   )
 }
 
 export default SummaryMetric
+export { SummaryMetric as MetricCard }

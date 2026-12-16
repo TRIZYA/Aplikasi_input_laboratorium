@@ -18,8 +18,8 @@ function Modal({
 
     const previousFocus = document.activeElement
     const dialog = dialogRef.current
-    const focusable = dialog?.querySelectorAll(FOCUSABLE_SELECTOR)
-    ;(focusable?.[0] || dialog)?.focus()
+    const firstInput = dialog?.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled])')
+    ;(firstInput || dialog)?.focus()
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {

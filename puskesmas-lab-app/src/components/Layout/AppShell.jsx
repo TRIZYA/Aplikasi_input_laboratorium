@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FiBell, FiLogOut, FiX } from 'react-icons/fi'
+import { FiBell, FiX } from 'react-icons/fi'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../UI/Button'
 import Toast from '../UI/Toast'
-import { STORAGE_KEY, getStoredAuth } from '../../utils/auth'
+import { STORAGE_KEY, getStoredAuth, isReadOnlyAccount } from '../../utils/auth'
 import { buildApiUrl } from '../../utils/api'
 import BottomNav from './BottomNav'
 import PageContainer from './PageContainer'
@@ -88,6 +88,7 @@ function AppShell({ role, title, description, actions, children }) {
 
   const currentUser = auth?.user || { username: 'User', role }
   const displayRole = currentUser.role || role
+  const readOnlyAccount = isReadOnlyAccount(currentUser)
   const navItems = menuItems[displayRole] || menuItems[role] || []
   const desktopNavItems = displayRole === 'demo' ? menuItems.demo : navItems
   const routeRole = location.pathname.split('/')[1]
@@ -302,16 +303,19 @@ function AppShell({ role, title, description, actions, children }) {
               <ProfilePhotoCropper
                 value={profileDraft.foto_profil}
                 onChange={(foto_profil) => setProfileDraft((current) => ({ ...current, foto_profil }))}
+                disabled={readOnlyAccount}
               />
               <label className="profile-field" htmlFor="profile-name">
                 Nama
                 <input
                   id="profile-name"
+                  autoFocus
                   type="text"
                   maxLength={100}
                   value={profileDraft.nama_lengkap}
                   onChange={(event) => setProfileDraft((current) => ({ ...current, nama_lengkap: event.target.value }))}
                   required
+                  disabled={readOnlyAccount}
                 />
               </label>
               <label className="profile-field" htmlFor="profile-username">
@@ -323,17 +327,18 @@ function AppShell({ role, title, description, actions, children }) {
                   value={profileDraft.username}
                   onChange={(event) => setProfileDraft((current) => ({ ...current, username: event.target.value }))}
                   required
+                  disabled={readOnlyAccount}
                 />
               </label>
               <div className="modal-actions">
                 <button type="button" className="mini-button" onClick={() => setProfileOpen(false)}>Batal</button>
-                <button type="submit" className="action-button" disabled={profileSaving || displayRole === 'demo'}>
+                <button type="submit" className="action-button" disabled={profileSaving || readOnlyAccount}>
                   {profileSaving ? 'Menyimpan...' : 'Simpan profil'}
                 </button>
               </div>
             </form>
             <div className="profile-modal__logout">
-              <Button variant="ghost" icon={<FiLogOut />} onClick={handleLogout}>Keluar</Button>
+              <Button variant="ghost" onClick={handleLogout}>Keluar</Button>
             </div>
           </section>
         </div>

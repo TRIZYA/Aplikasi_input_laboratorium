@@ -4,19 +4,22 @@ import Field from './Field'
 function Input({
   className = '',
   error,
+  helper,
   helperText,
   id,
   label,
   name,
+  optional = false,
   ...props
 }) {
   const generatedId = useId()
   const inputId = id || name || generatedId
-  const messageId = error ? `${inputId}-error` : helperText ? `${inputId}-help` : undefined
+  const help = helper || helperText
+  const messageId = error ? `${inputId}-error` : help ? `${inputId}-help` : undefined
   const classes = ['ui-control', error && 'ui-control--error', className].filter(Boolean).join(' ')
 
   return (
-    <Field id={inputId} label={label} helperText={helperText} error={error}>
+    <Field id={inputId} label={label} helper={help} error={error} optional={optional}>
       <input
         {...props}
         id={inputId}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FiCheckCircle, FiCornerUpLeft, FiEye, FiSearch } from 'react-icons/fi'
+import { FiSearch } from 'react-icons/fi'
 import AppShell from '../../components/Layout/AppShell'
 import PatientBanner from '../../components/Lab/PatientBanner'
 import ResultTable from '../../components/Lab/ResultTable'
@@ -14,7 +14,7 @@ import Textarea from '../../components/UI/Textarea'
 import { useDashboardAnalytics } from '../../hooks/useDashboardAnalytics'
 import { usePageAlerts } from '../../hooks/usePageAlerts'
 import { buildApiUrl } from '../../utils/api'
-import { getStoredAuth } from '../../utils/auth'
+import { getStoredAuth, isReadOnlyAccount } from '../../utils/auth'
 
 const formatAge = (tanggalLahir) => {
   if (!tanggalLahir) return '-'
@@ -40,7 +40,7 @@ function DokterPage() {
   const auth = getStoredAuth()
   const token = auth?.token
   const currentUserId = auth?.user?.id
-  const isDemoUser = auth?.user?.role === 'demo'
+  const isDemoUser = isReadOnlyAccount(auth?.user)
   const {
     data: dashboardAnalytics,
     loading: analyticsLoading,
@@ -201,7 +201,7 @@ function DokterPage() {
       accentClass="dokter"
     >
       {isDemoUser && (
-        <div className="error-box" style={{ marginBottom: '1rem' }}>
+        <div className="error-box">
           Akun demo hanya dapat melihat hasil dan riwayat. Validasi, revisi, dan persetujuan klinis tidak tersedia untuk role ini.
         </div>
       )}
@@ -270,7 +270,7 @@ function DokterPage() {
                             <td><StatusBadge status={row.is_cito ? 'cito' : 'reguler'} /></td>
                             <td>
                               <button type="button" className="mini-button success" onClick={() => setSelectedId(row.id)}>
-                                <span className="action-button__icon"><FiEye /></span><span>Review</span>
+                                <span>Review</span>
                               </button>
                             </td>
                           </tr>
@@ -327,11 +327,9 @@ function DokterPage() {
                     {!isDemoUser && (
                       <div className="action-row">
                         <button type="button" className="action-button danger" onClick={() => handleValidasi('revisi')} disabled={submitting}>
-                          <span className="action-button__icon"><FiCornerUpLeft /></span>
                           {submitting ? 'Memproses...' : 'Tolak / Revisi'}
                         </button>
                         <button type="button" className="action-button success" onClick={() => handleValidasi('selesai')} disabled={submitting}>
-                          <span className="action-button__icon"><FiCheckCircle /></span>
                           {submitting ? 'Memproses...' : 'Validasi & Sahkan'}
                         </button>
                       </div>

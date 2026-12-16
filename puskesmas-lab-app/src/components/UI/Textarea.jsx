@@ -5,21 +5,24 @@ function Textarea({
   className = '',
   error,
   fieldClassName = '',
+  helper,
   helperText,
   id,
   label,
   name,
+  optional = false,
   ...props
 }) {
   const generatedId = useId()
   const textareaId = id || name || generatedId
-  const messageId = error ? `${textareaId}-error` : helperText ? `${textareaId}-help` : undefined
+  const help = helper || helperText
+  const messageId = error ? `${textareaId}-error` : help ? `${textareaId}-help` : undefined
   const classes = ['ui-control', 'ui-control--textarea', error && 'ui-control--error', className]
     .filter(Boolean)
     .join(' ')
 
   return (
-    <Field id={textareaId} label={label} helperText={helperText} error={error} className={fieldClassName}>
+    <Field id={textareaId} label={label} helper={help} error={error} optional={optional} className={fieldClassName}>
       <textarea
         {...props}
         id={textareaId}

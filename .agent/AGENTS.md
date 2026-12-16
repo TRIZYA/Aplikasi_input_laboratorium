@@ -456,6 +456,12 @@ Jangan mengklaim semua fitur berjalan hanya berdasarkan tampilan visual.
 - Migration additive profil/notifikasi sudah diterapkan. Periksa status Prisma sebelum migration; jangan menjalankan SQL bootstrap yang berisi DROP untuk update skema.
 - Credential `.env` pernah terpapar dalam percakapan: jangan echo, dokumentasikan, atau salin nilainya; rotasi sebelum penggunaan operasional.
 
+### Akun demo
+- Tiga akun demo: `demo1` / `demo123` (admin), `demo2` / `demo123` (analis), `demo3` / `demo123` (dokter).
+- Seed Prisma idempotent: `pnpm run prisma:seed` dari `puskesmas-lab-app/` (`prisma/seed.js`, bcrypt + upsert). Backend juga men-seed akun yang sama saat start.
+- Ketiga akun demo read-only: halaman mengikuti role masing-masing, tetapi semua mutasi (termasuk profil) ditolak. Pengecekan memakai username `demo1`–`demo3`, bukan hanya role `demo`.
+- Role `analis` dan `dokter` tidak boleh mengakses fitur khusus admin. Role `demo` (read-only lintas halaman) tetap ada di RBAC, tetapi bukan akun yang ditampilkan di login.
+
 ### UI dan analytics
 - Analytics dashboard berlaku untuk Admin, Analis, dan Dokter; gunakan KPI sesuai workflow masing-masing dan chart agregat tanpa PII. Hindari mock angka permanen.
 - Desktop menggunakan sidebar; mobile menggunakan bottom navbar ikon 72px tanpa toggle. Logout menjadi item ikon di ujung navbar.

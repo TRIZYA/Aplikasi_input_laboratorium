@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FiPlus, FiSave, FiSearch, FiSend, FiCornerUpLeft, FiX } from 'react-icons/fi'
+import { FiPlus, FiSearch, FiX } from 'react-icons/fi'
 import AppShell from '../../components/Layout/AppShell'
 import PatientBanner from '../../components/Lab/PatientBanner'
 import PatientPicker from '../../components/Lab/PatientPicker'
@@ -14,7 +14,7 @@ import StatusBadge from '../../components/UI/StatusBadge'
 import { useDashboardAnalytics } from '../../hooks/useDashboardAnalytics'
 import { usePageAlerts } from '../../hooks/usePageAlerts'
 import { buildApiUrl } from '../../utils/api'
-import { getStoredAuth } from '../../utils/auth'
+import { getStoredAuth, isReadOnlyAccount } from '../../utils/auth'
 
 const emptyPatientForm = {
   nik: '',
@@ -56,7 +56,7 @@ function AnalisPage() {
   const auth = getStoredAuth()
   const token = auth?.token
   const currentUserId = auth?.user?.id
-  const isDemoUser = auth?.user?.role === 'demo'
+  const isDemoUser = isReadOnlyAccount(auth?.user)
   const {
     data: dashboardAnalytics,
     loading: analyticsLoading,
@@ -372,7 +372,7 @@ function AnalisPage() {
       accentClass="analis"
     >
       {isDemoUser && (
-        <div className="error-box" style={{ marginBottom: '1rem' }}>
+        <div className="error-box">
           Akun demo hanya bisa membaca data. Anda tidak dapat menambah pasien, membuat order, atau menyimpan hasil laboratorium.
         </div>
       )}
@@ -478,7 +478,7 @@ function AnalisPage() {
               {successMessage && <div className="success-box">{successMessage}</div>}
 
               <form onSubmit={handleOrderSubmit} className="form-grid">
-                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <div className="field modal-actions-full">
                   <span>Pasien</span>
                   <PatientPicker
                     patients={patients}
@@ -507,7 +507,7 @@ function AnalisPage() {
                 </label>
 
                 {!isDemoUser && (
-                  <div className="action-row" style={{ gridColumn: '1 / -1' }}>
+                  <div className="action-row modal-actions-full">
                     <button type="submit" className="action-button primary">
                       <span className="action-button__icon"><FiPlus /></span>
                       <span>Buat Order</span>
@@ -568,7 +568,7 @@ function AnalisPage() {
               {successMessage && <div className="success-box">{successMessage}</div>}
 
               <div className="form-grid">
-                <label className="field" style={{ gridColumn: '1 / -1' }}>
+                <label className="field modal-actions-full">
                   <span>Pemeriksaan</span>
                   <select value={selectedResultOrderId} onChange={(event) => setSelectedResultOrderId(event.target.value)}>
                     <option value="">Pilih pemeriksaan</option>
@@ -596,7 +596,7 @@ function AnalisPage() {
                   />
                   {selectedResultOrder.status === 'revisi' && selectedResultOrder.catatan_dokter && (
                     <div className="lab-revision-note">
-                      <strong><FiCornerUpLeft aria-hidden="true" /> Permintaan revisi dokter</strong>
+                      <strong>Permintaan revisi dokter</strong>
                       <span>{selectedResultOrder.catatan_dokter}</span>
                     </div>
                   )}
@@ -614,9 +614,8 @@ function AnalisPage() {
                   />
 
                   {!isDemoUser && (
-                    <div className="action-row" style={{ marginTop: '1rem' }}>
+                    <div className="action-row">
                       <button type="button" className="action-button secondary" onClick={() => setSuccessMessage('Perubahan hasil tersimpan sementara pada formulir.')}>
-                        <span className="action-button__icon"><FiSave /></span>
                         <span>Simpan</span>
                       </button>
                       <button
@@ -625,7 +624,6 @@ function AnalisPage() {
                         disabled={savingResult || missingParameterCount > 0}
                         title={missingParameterCount > 0 ? `${missingParameterCount} parameter belum diisi` : 'Kirim ke validasi dokter'}
                       >
-                        <span className="action-button__icon"><FiSend /></span>
                         <span>{savingResult ? 'Mengirim...' : 'Kirim ke Validasi'}</span>
                       </button>
                     </div>
@@ -647,9 +645,7 @@ function AnalisPage() {
           <div className="modal-card" onClick={(event) => event.stopPropagation()}>
             <div className="modal-header">
               <h3>Tambah Pasien</h3>
-              <button type="button" className="mini-button" onClick={closePatientModal}>
-                <span className="action-button__icon"><FiX /></span><span>Tutup</span>
-              </button>
+              <button type="button" className="ui-button ui-button--icon" aria-label="Tutup" onClick={closePatientModal}><FiX /></button>
             </div>
 
             <form onSubmit={handlePatientSubmit} className="form-grid modal-form">
@@ -676,23 +672,19 @@ function AnalisPage() {
                 </select>
               </label>
 
-              <label className="field" style={{ gridColumn: '1 / -1' }}>
+              <label className="field modal-actions-full">
                 <span>Alamat</span>
                 <input name="alamat" value={patientForm.alamat} onChange={handlePatientFormChange} />
               </label>
 
-              <label className="field" style={{ gridColumn: '1 / -1' }}>
+              <label className="field modal-actions-full">
                 <span>No HP</span>
                 <input name="no_hp" value={patientForm.no_hp} onChange={handlePatientFormChange} />
               </label>
 
-              <div className="modal-actions" style={{ gridColumn: '1 / -1' }}>
-                <button type="button" className="mini-button" onClick={closePatientModal}>
-                  <span className="action-button__icon"><FiX /></span><span>Batal</span>
-                </button>
-                <button type="submit" className="action-button primary">
-                  <span className="action-button__icon"><FiSave /></span><span>Simpan Pasien</span>
-                </button>
+              <div className="modal-actions modal-actions-full">
+                <button type="button" className="ui-button" onClick={closePatientModal}>Batal</button>
+                <button type="submit" className="ui-button ui-button--primary">Simpan Pasien</button>
               </div>
             </form>
           </div>

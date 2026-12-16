@@ -5,9 +5,10 @@ const CROP_SIZE = 256
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 
-function ProfilePhotoCropper({ value, onChange }) {
+function ProfilePhotoCropper({ value, onChange, disabled = false }) {
   const inputId = useId()
   const dragRef = useRef(null)
+  const cropImageRef = useRef(null)
   const [source, setSource] = useState('')
   const [image, setImage] = useState(null)
   const [imageSize, setImageSize] = useState(null)
@@ -42,6 +43,14 @@ function ProfilePhotoCropper({ value, onChange }) {
     : 1
   const renderedWidth = imageSize ? imageSize.width * scale : CROP_SIZE
   const renderedHeight = imageSize ? imageSize.height * scale : CROP_SIZE
+
+  useEffect(() => {
+    if (!cropImageRef.current) return
+    cropImageRef.current.style.width = `${renderedWidth}px`
+    cropImageRef.current.style.height = `${renderedHeight}px`
+    cropImageRef.current.style.left = `${offset.x}px`
+    cropImageRef.current.style.top = `${offset.y}px`
+  }, [renderedWidth, renderedHeight, offset.x, offset.y])
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0]
@@ -134,7 +143,7 @@ function ProfilePhotoCropper({ value, onChange }) {
         {value ? <img src={value} alt="Foto profil saat ini" /> : <FiUser aria-hidden="true" />}
       </div>
       <div className="profile-photo-controls">
-        <label className="mini-button profile-photo-select" htmlFor={inputId}>
+        <label className="mini-button profile-photo-select" htmlFor={disabled ? undefined : inputId}>
           Pilih foto
         </label>
         <input
@@ -143,6 +152,7 @@ function ProfilePhotoCropper({ value, onChange }) {
           type="file"
           accept="image/jpeg,image/png,image/webp"
           onChange={handleFileChange}
+          disabled={disabled}
         />
         <span className="field-hint">JPG, PNG, atau WebP. Area crop persegi 256 × 256.</span>
         {error && <span className="profile-photo-error" role="alert">{error}</span>}
@@ -161,10 +171,10 @@ function ProfilePhotoCropper({ value, onChange }) {
           >
             {image && (
               <img
+                ref={cropImageRef}
                 src={source}
                 alt="Pilih area foto profil"
                 draggable="false"
-                style={{ width: renderedWidth, height: renderedHeight, left: offset.x, top: offset.y }}
               />
             )}
           </div>

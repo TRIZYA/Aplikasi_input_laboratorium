@@ -171,9 +171,17 @@ npm run dev -- --host 0.0.0.0
 
 ## Akun demo
 
-- admin2 / admin123
-- analis1 / analis123
-- dokter1 / dokter123
+Password ketiga akun sama: `demo123`. Seed idempotent (`upsert`) ada di `puskesmas-lab-app/prisma/seed.js` dan juga dijalankan backend saat start. Ketiga akun hanya bisa melihat data; tambah, edit, hapus, dan ubah profil ditolak.
+
+- Admin: demo1 / demo123
+- Analis: demo2 / demo123
+- Dokter: demo3 / demo123
+
+Jalankan ulang seed dari `puskesmas-lab-app/`:
+
+```bash
+pnpm run prisma:seed
+```
 
 ## Prioritas selanjutnya
 

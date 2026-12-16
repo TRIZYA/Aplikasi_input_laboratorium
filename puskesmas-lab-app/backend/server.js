@@ -50,7 +50,9 @@ const DEMO_USERS = [
   { username: 'admin', password: 'admin123', role: 'admin', nama_lengkap: 'Admin Laboratorium' },
   { username: 'analis', password: 'analis123', role: 'analis', nama_lengkap: 'Analis Laboratorium' },
   { username: 'dokter', password: 'dokter123', role: 'dokter', nama_lengkap: 'Dokter Puskesmas' },
-  { username: 'demo1', password: 'demo123', role: 'demo', nama_lengkap: 'Demo Read Only' },
+  { username: 'demo1', password: 'demo123', role: 'admin', nama_lengkap: 'Demo Admin' },
+  { username: 'demo2', password: 'demo123', role: 'analis', nama_lengkap: 'Demo Analis' },
+  { username: 'demo3', password: 'demo123', role: 'dokter', nama_lengkap: 'Demo Dokter' },
 ];
 
 const signToken = (user) => {
@@ -147,8 +149,14 @@ const authMiddleware = async (req, res, next) => {
   }
 };
 
+const READ_ONLY_USERNAMES = new Set(['demo1', 'demo2', 'demo3']);
+
+const isReadOnlyAccount = (user) => (
+  user?.role === 'demo' || READ_ONLY_USERNAMES.has(user?.username)
+);
+
 const denyDemoMutation = (req, res) => {
-  if (req.user?.role === 'demo') {
+  if (isReadOnlyAccount(req.user)) {
     return res.status(403).json({
       message: 'Akun demo hanya dapat melihat data, tidak dapat melakukan perubahan.',
     });

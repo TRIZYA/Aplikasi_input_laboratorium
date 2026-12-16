@@ -26,6 +26,12 @@ export const getStoredAuth = () => {
   }
 }
 
+const READ_ONLY_USERNAMES = new Set(['demo1', 'demo2', 'demo3'])
+
+export const isReadOnlyAccount = (user) => (
+  user?.role === 'demo' || READ_ONLY_USERNAMES.has(user?.username)
+)
+
 export const getRoleLandingPath = (role) => {
   if (role === 'admin') return '/admin'
   if (role === 'analis') return '/analis'
@@ -38,6 +44,7 @@ const authUtils = {
   STORAGE_KEY,
   getStoredAuth,
   getRoleLandingPath,
+  isReadOnlyAccount,
 }
 
 export default authUtils

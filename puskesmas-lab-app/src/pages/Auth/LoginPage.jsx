@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FiEye, FiEyeOff, FiLogIn } from 'react-icons/fi'
+import { FiEye, FiEyeOff } from 'react-icons/fi'
 import logoMark from '../../assets/logo-mark.svg'
 import { useNavigate } from 'react-router-dom'
 import Button from '../../components/UI/Button'
@@ -101,13 +101,18 @@ function LoginPage() {
 
           {error && <div className="error-box" role="alert">{error}</div>}
 
-          <Button type="submit" variant="primary" icon={<FiLogIn />} loading={loading}>
+          <Button type="submit" variant="primary" loading={loading}>
             {loading ? 'Memproses...' : 'Masuk'}
           </Button>
         </form>
 
         <div className="login-footer">
-          <p>Akun demo: demo1 / demo123</p>
+          <p>Akun demo</p>
+          <ul>
+            <li><span>Admin</span><span>demo1 / demo123</span></li>
+            <li><span>Analis</span><span>demo2 / demo123</span></li>
+            <li><span>Dokter</span><span>demo3 / demo123</span></li>
+          </ul>
         </div>
       </div>
     </div>

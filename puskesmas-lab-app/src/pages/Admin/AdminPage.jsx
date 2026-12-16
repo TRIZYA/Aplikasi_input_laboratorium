@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FiChevronDown, FiChevronLeft, FiChevronRight, FiChevronUp, FiEdit3, FiPlus, FiSearch, FiSave, FiTrash2, FiX } from 'react-icons/fi'
+import { FiChevronDown, FiChevronLeft, FiChevronRight, FiChevronUp, FiEdit3, FiPlus, FiSearch, FiX } from 'react-icons/fi'
 import AppShell from '../../components/Layout/AppShell'
 import AdminAnalytics from '../../components/UI/AdminAnalytics'
 import Button from '../../components/UI/Button'
@@ -19,7 +19,7 @@ import {
   validateUserForm,
 } from '../../utils/adminValidation'
 import { buildApiUrl } from '../../utils/api'
-import { getStoredAuth } from '../../utils/auth'
+import { getStoredAuth, isReadOnlyAccount } from '../../utils/auth'
 import { usePageAlerts } from '../../hooks/usePageAlerts'
 
 const emptyCategoryForm = {
@@ -91,7 +91,7 @@ function AdminPage() {
   const auth = getStoredAuth()
   const token = auth?.token
   const currentUserId = auth?.user?.id
-  const isDemoUser = auth?.user?.role === 'demo'
+  const isDemoUser = isReadOnlyAccount(auth?.user)
 
   const filteredUserRows = userRows.filter((user) => {
     const query = userSearch.trim().toLocaleLowerCase('id-ID')
@@ -574,7 +574,7 @@ function AdminPage() {
       accentClass="admin"
     >
       {isDemoUser && (
-        <div className="error-box" style={{ marginBottom: '1rem' }}>
+        <div className="error-box">
           Akun demo hanya bisa melihat data. Fitur tambah, edit, dan hapus tidak tersedia untuk role ini.
         </div>
       )}
@@ -1058,12 +1058,11 @@ function AdminPage() {
                   <Button
                     variant="danger"
                     type="button"
-                    icon={<FiTrash2 />}
                     onClick={() => handleDeleteUser(editingUserId)}
                     disabled={editingUserId === currentUserId}
                   >Hapus User</Button>
                 )}
-                <Button type="submit" variant="primary" icon={editingUserId ? <FiSave /> : <FiPlus />}>
+                <Button type="submit" variant="primary">
                   {editingUserId ? 'Simpan Perubahan' : 'Tambah User'}
                 </Button>
               </div>
@@ -1090,7 +1089,6 @@ function AdminPage() {
                     <Button
                       variant="danger"
                       type="button"
-                      icon={<FiTrash2 />}
                       onClick={() => handleDeleteCategory({ id: editingCategoryId, nama_kategori: categoryForm.nama_kategori })}
                     >Hapus Kategori</Button>
                   )}
@@ -1098,7 +1096,7 @@ function AdminPage() {
 
                 <div className="modal-actions__right">
                   <Button variant="ghost" type="button" onClick={closeCategoryModal}>Batal</Button>
-                  <Button type="submit" variant="primary" icon={<FiSave />} loading={submitting}>
+                  <Button type="submit" variant="primary" loading={submitting}>
                     {editingCategoryId ? 'Simpan Perubahan' : 'Tambah Kategori'}
                   </Button>
                 </div>
@@ -1169,7 +1167,6 @@ function AdminPage() {
                     <Button
                       variant="danger"
                       type="button"
-                      icon={<FiTrash2 />}
                       onClick={() => handleDeleteParameter({ id: editingParameterId, nama_parameter: parameterForm.nama_parameter })}
                     >Hapus Parameter</Button>
                   )}
@@ -1177,7 +1174,7 @@ function AdminPage() {
 
                 <div className="modal-actions__right">
                   <Button variant="ghost" type="button" onClick={closeParameterModal}>Batal</Button>
-                  <Button type="submit" variant="primary" icon={<FiSave />} loading={submitting}>
+                  <Button type="submit" variant="primary" loading={submitting}>
                     {editingParameterId ? 'Simpan Perubahan' : 'Tambah Parameter'}
                   </Button>
                 </div>

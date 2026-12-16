@@ -117,8 +117,7 @@ function BreakdownPanel({ title, subtitle, items, loading, kind }) {
               return (
                 <span
                   key={item.status}
-                  className={`analytics-segment analytics-segment--${status}`}
-                  style={{ flexBasis: `${(value / total) * 100}%` }}
+                  className={`analytics-segment analytics-segment--${status} analytics-fill-${Math.round(((value / total) * 100) / 10) * 10}`}
                 />
               )
             })}
@@ -151,7 +150,7 @@ function BreakdownPanel({ title, subtitle, items, loading, kind }) {
                   <strong>{value}</strong>
                 </div>
                 <div className="analytics-bar-track" aria-hidden="true">
-                  <span style={{ width: `${(value / maxValue) * 100}%` }} />
+                  <span className={`analytics-fill-${Math.round(((value / maxValue) * 100) / 10) * 10}`} />
                 </div>
               </li>
             )

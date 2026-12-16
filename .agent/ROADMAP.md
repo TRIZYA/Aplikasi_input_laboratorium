@@ -45,7 +45,7 @@ Jika tidak ada alur seperti ini, aplikasi tersebut belum sepenuhnya terasa sebag
 - [x] Menyiapkan struktur folder frontend dan backend.
 - [x] Menginstal dependency front-end dan back-end dasar.
 - [x] Menyiapkan PostgreSQL dan konfigurasi koneksi.
-- [x] Membuat akun demo untuk admin, analis, dan dokter.
+- [x] Membuat akun demo untuk admin, analis, dan dokter (`demo1`, `demo2`, `demo3` / `demo123`).
 
 ## Fase 2: Database & skema inti
 - [x] Tabel `users` dibuat dengan role dan password hash.
